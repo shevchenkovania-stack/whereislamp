@@ -53,7 +53,7 @@ class _CameraScreenState extends State<CameraScreen> {
       imageFormatGroup: ImageFormatGroup.yuv420,
     );
     await controller.initialize();
-    _rotation = controller.description.sensorsOrientation.toDouble();
+    // ориентация заднего сенсора на Android в портрете обычно 90°
     await controller.startImageStream(_onFrame);
     if (!mounted) return;
     setState(() {

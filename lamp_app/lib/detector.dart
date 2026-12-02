@@ -40,14 +40,18 @@ class LampDetector {
   /// Кадр NV21 (Y + чередованные VU) -> список рамок.
   List<Box> detectNv21(Uint8List nv21, int w, int h) {
     final input = _preprocess(nv21, w, h);
-    final memInfo = _session!.inputs.first.memoryInfo;
-    final tensor = OrtTensor(memInfo, [1, 3, inputSize, inputSize]);
-    tensor.data = input;
-    final outputs = _session!.run(OrtSession.SessionInputs([tensor]));
-    final out = outputs.first;
-    final data = out.data as Float32List;
-    tensor.release();
-    return _postprocess(data, out.memoryInfo.shape, w, h);
+    final inputName = _session!.inputNames.first;
+    final inputOrt = OrtValueTensor.createTensorWithDataList(
+        input, [1, 3, inputSize, inputSize]);
+    final runOptions = OrtRunOptions();
+    final outputs = _session!.run(runOptions, {inputName: inputOrt});
+    final result = _postprocess(outputs.first!.value, w, h);
+    inputOrt.release();
+    runOptions.release();
+    for (final o in outputs) {
+      o?.release();
+    }
+    return result;
   }
 
   /// NV21 -> letterbox(640) -> float CHW 0..1
@@ -84,20 +88,25 @@ class LampDetector {
     return out;
   }
 
-  /// Выход YOLOv8 [1, 4+nc, anchors] -> рамки кадра после NMS.
-  List<Box> _postprocess(Float32List d, List<int> shape, int w, int h) {
-    final nc = shape[1] - 4;
-    final n = shape[2];
+  /// Выход YOLOv8: вложенный List формы [1][4+nc][anchors] -> рамки после NMS.
+  List<Box> _postprocess(dynamic raw, int w, int h) {
+    final grid = (raw as List)[0] as List; // строки: 4 бокса + nc классов
+    final n = (grid[0] as List).length;    // число anchor'ов (8400)
+    final nc = grid.length - 4;
     const conf = 0.35;
     final cand = <Box>[];
+    final cxRow = grid[0] as List, cyRow = grid[1] as List;
+    final bwRow = grid[2] as List, bhRow = grid[3] as List;
+    final classRows = [for (var c = 0; c < nc; c++) grid[4 + c] as List];
     for (var a = 0; a < n; a++) {
       var best = -1.0, bestC = 0;
       for (var c = 0; c < nc; c++) {
-        final s = d[(4 + c) * n + a];
+        final s = (classRows[c][a] as num).toDouble();
         if (s > best) { best = s; bestC = c; }
       }
       if (best < conf) continue;
-      final cx = d[a], cy = d[4 * n + a], bw = d[2 * n + a], bh = d[3 * n + a];
+      final cx = (cxRow[a] as num).toDouble(), cy = (cyRow[a] as num).toDouble();
+      final bw = (bwRow[a] as num).toDouble(), bh = (bhRow[a] as num).toDouble();
       cand.add(Box((cx - bw / 2) * w / inputSize, (cy - bh / 2) * h / inputSize,
           (cx + bw / 2) * w / inputSize, (cy + bh / 2) * h / inputSize,
           bestC, best));
