@@ -1,0 +1,21 @@
+name: lamp_app
+description: "Счётчик срабатываний белой/красной лампы: камера -> ONNX YOLOv8 -> рамки + счёт"
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  camera: ^0.11.0
+  onnxruntime: ^1.4.1
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/model.onnx

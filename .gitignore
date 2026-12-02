@@ -1,0 +1,8 @@
+.venv/
+dataset/
+runs/
+runs_smoke.log
+samples/
+__pycache__/
+.DS_Store
+yolov8n.pt

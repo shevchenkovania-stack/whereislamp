@@ -1,0 +1,38 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "lamp_app/**"
+      - ".github/workflows/build-apk.yml"
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          cache: true
+
+      - name: Собрать проект (scaffolding из flutter create + наш код)
+        run: |
+          flutter create --platforms=android --project-name lamp_app ci_proj
+          rm -rf ci_proj/lib && cp -r lamp_app/lib ci_proj/lib
+          cp lamp_app/pubspec.yaml ci_proj/pubspec.yaml
+          mkdir -p ci_proj/assets && cp lamp_app/assets/* ci_proj/assets/
+          cd ci_proj
+          flutter pub get
+          flutter build apk --debug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lamp-app-debug-apk
+          path: ci_proj/build/app/outputs/flutter-apk/app-debug.apk
